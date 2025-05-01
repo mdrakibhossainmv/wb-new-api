@@ -25,6 +25,10 @@ const UserSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    info: {
+      type: Boolean,
+      default: false,
+    },
     bank: {
       type: Boolean,
       default: false,
