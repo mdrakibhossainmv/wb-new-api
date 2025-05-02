@@ -1,30 +1,85 @@
 const mongoose = require("mongoose");
 const Loan = require("../models/Loan");
+const User = require("../models/User");
 
-// Validate ObjectId
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-// Create loan
 exports.createLoan = async (req, res) => {
+  const { userId, number, months, amount, installment } = req.body;
+
+  // 1️⃣ Validate userId
+  if (!isValidObjectId(userId)) {
+    return res.status(400).json({ success: false, error: "Invalid userId" });
+  }
+
+  // 2️⃣ Fetch user
+  const user = await User.findById(userId);
+  if (!user) {
+    return res.status(404).json({ success: false, error: "User not found" });
+  }
+
+  // 3️⃣ Ensure they've filled their personal info first
+  if (!user.info) {
+    return res.status(400).json({
+      success: false,
+      error: "Please complete your personal information before applying for a loan",
+    });
+  }
+
+  // 4️⃣ Ensure they haven't already created a loan
+  if (user.loan) {
+    return res.status(409).json({ success: false, error: "Loan already exists for this user" });
+  }
+
+  // 5️⃣ Validate numeric fields
+  if (typeof number !== "number") {
+    return res.status(400).json({ success: false, error: "Number is required" });
+  }
+  if (typeof months !== "number") {
+    return res.status(400).json({ success: false, error: "Months is required" });
+  }
+  if (typeof amount !== "number") {
+    return res.status(400).json({ success: false, error: "Amount is required" });
+  }
+  if (typeof installment !== "number") {
+    return res.status(400).json({ success: false, error: "Installment is required" });
+  }
+
   try {
-    const newLoan = await Loan.create(req.body);
-    res.status(201).json({ success: true, data: newLoan });
+    // 6️⃣ Create the Loan document
+    const newLoan = await Loan.create({ userId, number, months, amount, installment });
+
+    // 7️⃣ Mark the user's loan flag = true
+    await User.findByIdAndUpdate(userId, { loan: true }, { runValidators: true });
+
+    // 8️⃣ Respond
+    return res.status(201).json({ success: true, data: newLoan });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+    // Handle validation or duplicate‐key errors cleanly
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ success: false, error: error.message });
+    }
+    if (error.code === 11000) {
+      return res.status(409).json({ success: false, error: "Duplicate loan number or userId" });
+    }
+    return res.status(500).json({ success: false, error: error.message });
   }
 };
 
-// Get all loans with optional search and filters
 exports.getAllLoans = async (req, res) => {
   try {
-    const { search, loanStatus, shotStatus } = req.query;
+    const { number, userId, months, amount, loanStatus, shotStatus } = req.query;
     const query = {};
 
-    if (search) {
-      const numberSearch = !isNaN(search) ? Number(search) : null;
-      query.$or = [{ "userInfo.fullName": new RegExp(search, "i") }, { number: numberSearch }, { "userInfo.mobileNumber": new RegExp(search) }];
+    if (userId) {
+      if (!isValidObjectId(userId)) {
+        return res.status(400).json({ success: false, error: "Invalid userId" });
+      }
+      query.userId = userId;
     }
-
+    if (number) query.number = Number(number);
+    if (months) query.months = Number(months);
+    if (amount) query.amount = Number(amount);
     if (loanStatus) query.loanStatus = loanStatus;
     if (shotStatus !== undefined) query.shotStatus = shotStatus === "true";
 
@@ -35,112 +90,64 @@ exports.getAllLoans = async (req, res) => {
   }
 };
 
-// Get loan by number
-exports.getLoanByNumber = async (req, res) => {
-  try {
-    const loan = await Loan.findOne({ number: req.params.number });
-    if (!loan) return res.status(404).json({ success: false, error: "Loan not found" });
-    res.status(200).json({ success: true, data: loan });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-};
-
-// Get loan by userId
 exports.getLoanByUserId = async (req, res) => {
-  try {
-    const { userId } = req.params;
-    if (!isValidObjectId(userId)) return res.status(400).json({ success: false, error: "Invalid userId" });
-
-    const loan = await Loan.findOne({ userId });
-    if (!loan) return res.status(404).json({ success: false, error: "Loan not found" });
-
-    res.status(200).json({ success: true, data: loan });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  const { userId } = req.params;
+  if (!isValidObjectId(userId)) {
+    return res.status(400).json({ success: false, error: "Invalid userId" });
   }
+  const loan = await Loan.findOne({ userId });
+  if (!loan) {
+    return res.status(404).json({ success: false, error: "Loan not found" });
+  }
+  res.status(200).json({ success: true, data: loan });
 };
 
-// Update full loan
+exports.getLoanByNumber = async (req, res) => {
+  const num = Number(req.params.number);
+  if (isNaN(num)) {
+    return res.status(400).json({ success: false, error: "Invalid number" });
+  }
+  const loan = await Loan.findOne({ number: num });
+  if (!loan) {
+    return res.status(404).json({ success: false, error: "Loan not found" });
+  }
+  res.status(200).json({ success: true, data: loan });
+};
+
 exports.updateLoan = async (req, res) => {
-  try {
-    const { id } = req.params;
-    if (!isValidObjectId(id)) return res.status(400).json({ success: false, error: "Invalid loan ID" });
-
-    const updated = await Loan.findByIdAndUpdate(id, req.body, { new: true, runValidators: true });
-    if (!updated) return res.status(404).json({ success: false, error: "Loan not found" });
-
-    res.status(200).json({ success: true, data: updated });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+  const { id } = req.params;
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ success: false, error: "Invalid loan ID" });
   }
-};
 
-// Update loan status & notes only
-exports.updateStatusInfo = async (req, res) => {
+  // strip out userId & number
+  const { userId, number, ...updates } = req.body;
+
   try {
-    const { id } = req.params;
-    if (!isValidObjectId(id)) return res.status(400).json({ success: false, error: "Invalid loan ID" });
-
-    const allowedFields = ["loanStatus", "shotStatus", "shotAmount", "shotInfo", "notes"];
-    const updates = {};
-
-    for (let field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
-      }
+    const updated = await Loan.findByIdAndUpdate(id, updates, {
+      new: true,
+      runValidators: true,
+    });
+    if (!updated) {
+      return res.status(404).json({ success: false, error: "Loan not found" });
     }
-
-    const updated = await Loan.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
-    if (!updated) return res.status(404).json({ success: false, error: "Loan not found" });
-
     res.status(200).json({ success: true, data: updated });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
-  }
-};
-
-// Update userInfo only
-exports.updateUserInfo = async (req, res) => {
-  try {
-    const { id } = req.params;
-    if (!isValidObjectId(id)) return res.status(400).json({ success: false, error: "Invalid loan ID" });
-
-    const updated = await Loan.findByIdAndUpdate(id, { userInfo: req.body }, { new: true, runValidators: true });
-    if (!updated) return res.status(404).json({ success: false, error: "Loan not found" });
-
-    res.status(200).json({ success: true, data: updated });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
-  }
-};
-
-// Update nomineeInfo only
-exports.updateNomineeInfo = async (req, res) => {
-  try {
-    const { id } = req.params;
-    if (!isValidObjectId(id)) return res.status(400).json({ success: false, error: "Invalid loan ID" });
-
-    const updated = await Loan.findByIdAndUpdate(id, { nomineeInfo: req.body }, { new: true, runValidators: true });
-    if (!updated) return res.status(404).json({ success: false, error: "Loan not found" });
-
-    res.status(200).json({ success: true, data: updated });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
-  }
-};
-
-// Delete loan
-exports.deleteLoan = async (req, res) => {
-  try {
-    const { id } = req.params;
-    if (!isValidObjectId(id)) return res.status(400).json({ success: false, error: "Invalid loan ID" });
-
-    const deleted = await Loan.findByIdAndDelete(id);
-    if (!deleted) return res.status(404).json({ success: false, error: "Loan not found" });
-
-    res.status(200).json({ success: true, message: "Loan deleted successfully" });
-  } catch (error) {
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ success: false, error: error.message });
+    }
     res.status(500).json({ success: false, error: error.message });
   }
+};
+
+exports.deleteLoan = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ success: false, error: "Invalid loan ID" });
+  }
+  const deleted = await Loan.findByIdAndDelete(id);
+  if (!deleted) {
+    return res.status(404).json({ success: false, error: "Loan not found" });
+  }
+  res.status(200).json({ success: true, message: "Loan deleted successfully" });
 };

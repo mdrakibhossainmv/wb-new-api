@@ -11,7 +11,10 @@ const PORT = process.env.PORT || 3030;
 
 // Routes import
 const authRoutes = require("./routes/authRoutes");
+const infoRoutes = require("./routes/infoRoutes");
 const loanRoutes = require("./routes/loanRoutes");
+const bankRoutes = require("./routes/bankRoutes");
+const supportRoutes = require("./routes/supportRoutes");
 // const supportRoute = require("./routes/supportRoute");
 // const adminRoutes = require("./routes/adminRoutes");
 
@@ -39,7 +42,10 @@ app.use(morgan("combined"));
 // Routes setup
 const apiBase = `/api/${config.API_SECRET}`;
 app.use(apiBase, authRoutes);
+app.use(apiBase, infoRoutes);
 app.use(apiBase, loanRoutes);
+app.use(apiBase, bankRoutes);
+app.use(apiBase, supportRoutes);
 // app.use(apiBase, supportRoute);
 // app.use(`${apiBase}/admin`, adminRoutes);
 
