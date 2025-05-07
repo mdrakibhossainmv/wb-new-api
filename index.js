@@ -16,7 +16,9 @@ const loanRoutes = require("./routes/loanRoutes");
 const bankRoutes = require("./routes/bankRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
-// const supportRoute = require("./routes/supportRoute");
+const channelRoutes = require("./routes/channelRoutes");
+const staffRoutes = require("./routes/staffRoutes");
+const bannerRoutes = require("./routes/bannerRoutes");
 // const adminRoutes = require("./routes/adminRoutes");
 
 // MongoDB connection options
@@ -48,7 +50,9 @@ app.use(apiBase, loanRoutes);
 app.use(apiBase, bankRoutes);
 app.use(apiBase, supportRoutes);
 app.use(apiBase, transactionRoutes);
-// app.use(apiBase, supportRoute);
+app.use(apiBase, channelRoutes);
+app.use(apiBase, staffRoutes);
+app.use(apiBase, bannerRoutes);
 // app.use(`${apiBase}/admin`, adminRoutes);
 
 // Error logging with Winston
