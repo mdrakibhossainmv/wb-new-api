@@ -15,6 +15,7 @@ const infoRoutes = require("./routes/infoRoutes");
 const loanRoutes = require("./routes/loanRoutes");
 const bankRoutes = require("./routes/bankRoutes");
 const supportRoutes = require("./routes/supportRoutes");
+const transactionRoutes = require("./routes/transactionRoutes");
 // const supportRoute = require("./routes/supportRoute");
 // const adminRoutes = require("./routes/adminRoutes");
 
@@ -46,6 +47,7 @@ app.use(apiBase, infoRoutes);
 app.use(apiBase, loanRoutes);
 app.use(apiBase, bankRoutes);
 app.use(apiBase, supportRoutes);
+app.use(apiBase, transactionRoutes);
 // app.use(apiBase, supportRoute);
 // app.use(`${apiBase}/admin`, adminRoutes);
 

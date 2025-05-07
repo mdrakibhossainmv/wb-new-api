@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { JWT_SECRET } = require("../config");
 
@@ -10,6 +11,8 @@ const passwordRegex = /^[a-zA-Z0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]{6,30}$/; 
 const generateToken = (payload) => {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: "1d" });
 };
+
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 const signUp = async (req, res) => {
   const { name, number, password } = req.body;
@@ -41,11 +44,12 @@ const signUp = async (req, res) => {
       name,
       number,
       password: await bcrypt.hash(password, 10),
+      // "submit" will default to "" as per schema
     });
 
     const token = generateToken({ userId: user._id });
 
-    res.status(201).json({ token: token, message: "Successfully registered!" });
+    res.status(201).json({ token, message: "Successfully registered!" });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -54,7 +58,7 @@ const signUp = async (req, res) => {
 const signIn = async (req, res) => {
   const { number, password } = req.body;
 
-  // Validate email
+  // Validate number
   if (!numberRegex.test(number)) {
     return res.status(400).json({ error: "Enter valid Bangladeshi number in English!" });
   }
@@ -72,14 +76,12 @@ const signIn = async (req, res) => {
     }
 
     const validPassword = await bcrypt.compare(password, user.password);
-
     if (!validPassword) {
       return res.status(401).json({ error: "Invalid password!" });
     }
 
     const token = generateToken({ userId: user._id });
-
-    res.status(200).json({ token: token, message: "Successfully logged!" });
+    res.status(200).json({ token, message: "Successfully logged in!" });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -88,15 +90,17 @@ const signIn = async (req, res) => {
 const changePassword = async (req, res) => {
   const { userId, currentPassword, newPassword } = req.body;
 
+  if (!isValidObjectId(userId)) {
+    return res.status(400).json({ error: "Invalid userId" });
+  }
+
   try {
     const user = await User.findById(userId);
-
     if (!user) {
       return res.status(404).json({ error: "User not found!" });
     }
 
     const validPassword = await bcrypt.compare(currentPassword, user.password);
-
     if (!validPassword) {
       return res.status(401).json({ error: "Current password is incorrect!" });
     }
@@ -117,16 +121,18 @@ const changePassword = async (req, res) => {
 };
 
 const getUser = async (req, res) => {
-  const userId = req.params.userId;
+  const { userId } = req.params;
+  if (!isValidObjectId(userId)) {
+    return res.status(400).json({ error: "Invalid userId" });
+  }
 
   try {
-    const user = await User.findById(userId);
-
+    const user = await User.findById(userId).select("-password");
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
 
-    res.status(200).json({ userInfo: user, message: "Successfully get user" });
+    res.status(200).json({ userInfo: user, message: "Successfully retrieved user" });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -134,33 +140,26 @@ const getUser = async (req, res) => {
 
 const getUsers = async (req, res) => {
   try {
-    const { search, docStatus, page = 1, limit = 10, sort = "-createdAt", startDate, endDate } = req.query;
+    const { search, page = 1, limit = 10, sort = "-createdAt", startDate, endDate } = req.query;
 
-    // Construct query conditions
     const query = {};
     if (search) {
-      query.$or = [{ name: { $regex: search, $options: "i" } }, { username: { $regex: search, $options: "i" } }, { email: { $regex: search, $options: "i" } }];
+      query.$or = [{ name: { $regex: search, $options: "i" } }, { number: Number(search) || -1 }];
     }
-    if (docStatus) query.docStatus = docStatus;
     if (startDate && endDate) {
-      query.createdAt = { $gte: new Date(startDate), $lte: new Date(endDate) };
+      query.createdAt = {
+        $gte: new Date(startDate),
+        $lte: new Date(endDate),
+      };
     }
 
-    // Count total users
     const totalUsers = await User.countDocuments(query);
 
-    // Calculate total number of verified and unverified users
-    const totalVerifiedUsers = await User.countDocuments({ ...query, docStatus: "Verified" });
-    const totalUnverifiedUsers = await User.countDocuments({ ...query, docStatus: "Unverified" });
-
-    // Calculate total amount of balance
-    const totalBalance = await User.aggregate([{ $match: query }, { $group: { _id: null, totalBalance: { $sum: "$balance" } } }]);
-
-    // Fetch users with pagination and sorting
     const users = await User.find(query)
+      .select("-password")
       .sort(sort)
       .skip((page - 1) * limit)
-      .limit(limit);
+      .limit(Number(limit));
 
     res.json({
       success: true,
@@ -168,10 +167,7 @@ const getUsers = async (req, res) => {
         users,
         pagination: {
           totalUsers,
-          totalVerifiedUsers,
-          totalUnverifiedUsers,
-          totalBalance: totalBalance.length ? totalBalance[0].totalBalance : 0,
-          currentPage: page,
+          currentPage: Number(page),
           totalPages: Math.ceil(totalUsers / limit),
         },
       },
@@ -181,20 +177,40 @@ const getUsers = async (req, res) => {
   }
 };
 
+const getUserByNumber = async (req, res) => {
+  try {
+    const { number } = req.params;
+    const query = isNaN(Number(number)) ? { number } : { number: Number(number) };
+
+    const user = await User.findOne(query).select("-password");
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found" });
+    }
+    res.status(200).json({ success: true, data: user });
+  } catch (err) {
+    console.error("getUserByNumber:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateFields = req.body;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid user ID" });
+    }
 
-    // Validate update fields
-    const allowedUpdates = ["name", "username", "email", "refer", "balance", "accountStatus", "docStatus", "levelStatus", "userNotes"];
-    const isValidOperation = Object.keys(updateFields).every((update) => allowedUpdates.includes(update));
-    if (!isValidOperation) {
+    const updateFields = req.body;
+    const allowedUpdates = ["name", "number", "status", "loan", "info", "bank", "card", "balance", "notes", "submit"];
+    const isValid = Object.keys(updateFields).every((f) => allowedUpdates.includes(f));
+    if (!isValid) {
       return res.status(400).json({ success: false, message: "Invalid updates!" });
     }
 
-    // Find user by ID and update
-    const user = await User.findByIdAndUpdate(id, updateFields, { new: true });
+    const user = await User.findByIdAndUpdate(id, updateFields, {
+      new: true,
+      runValidators: true,
+    }).select("-password");
 
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
@@ -209,10 +225,11 @@ const updateUser = async (req, res) => {
 const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, error: "Invalid user ID" });
+    }
 
-    // Find user by ID and delete
     const user = await User.findByIdAndDelete(id);
-
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -229,6 +246,7 @@ module.exports = {
   changePassword,
   getUser,
   getUsers,
+  getUserByNumber,
   updateUser,
   deleteUser,
 };

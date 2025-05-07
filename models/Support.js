@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const bankSchema = new mongoose.Schema(
+const supportSchema = new mongoose.Schema(
   {
     number: {
       type: Number,
@@ -19,4 +19,4 @@ const bankSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Support", bankSchema);
+module.exports = mongoose.model("Support", supportSchema);

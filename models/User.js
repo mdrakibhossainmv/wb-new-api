@@ -41,6 +41,10 @@ const UserSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    submit: {
+      type: String,
+      default: "",
+    },
     notes: String,
   },
   { timestamps: true }
