@@ -33,13 +33,8 @@ const infoSchema = new mongoose.Schema(
 
     nomineeInfo: {
       fullName: { type: String, required: [true, "Nominee full name is required"] },
-      idNumber: { type: String, required: [true, "Nominee NID number is required"] },
-      currentAddress: { type: String, required: [true, "Nominee current address is required"] },
-      permanentAddress: { type: String, required: [true, "Nominee permanent address is required"] },
+      relation: { type: String, required: [true, "Relationship is required"] },
       mobileNumber: { type: String, required: [true, "Nominee mobile number is required"] },
-      selfie: { type: String, required: [true, "Nominee selfie is required"] },
-      idFront: { type: String, required: [true, "Nominee ID front image is required"] },
-      idBack: { type: String, required: [true, "Nominee ID back image is required"] },
     },
   },
   { timestamps: true }

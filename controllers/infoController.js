@@ -74,23 +74,36 @@ exports.getInfoByNumber = async (req, res) => {
   }
 };
 
-// Update the entire document
+// PATCH  /info/:id
 exports.updateInfo = async (req, res) => {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {
       return res.status(400).json({ success: false, error: "Invalid ID" });
     }
-    const updated = await Info.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+
+    // Only set the provided paths; runValidators will only check those
+    const updated = await Info.findByIdAndUpdate(
+      id,
+      { $set: req.body },
+      {
+        new: true,
+        runValidators: true,
+        context: "query", // ensure update validators run properly
+      }
+    );
+
     if (!updated) {
       return res.status(404).json({ success: false, error: "Info not found" });
     }
-    res.json({ success: true, data: updated });
+
+    return res.json({ success: true, data: updated });
   } catch (err) {
-    res.status(400).json({ success: false, error: err.message });
+    // Mongoose validation errors will bubble here
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ success: false, error: err.message });
+    }
+    return res.status(500).json({ success: false, error: err.message });
   }
 };
 
@@ -101,13 +114,24 @@ exports.updatePersonal = async (req, res) => {
     if (!isValidObjectId(id)) {
       return res.status(400).json({ success: false, error: "Invalid ID" });
     }
-    const updated = await Info.findByIdAndUpdate(id, { personalInfo: req.body }, { new: true, runValidators: true });
+
+    // Build a $set object that targets each sub-field without wiping out the rest
+    const setOps = {};
+    for (const [key, val] of Object.entries(req.body)) {
+      setOps[`personalInfo.${key}`] = val;
+    }
+
+    const updated = await Info.findByIdAndUpdate(id, { $set: setOps }, { new: true, runValidators: true, context: "query" });
+
     if (!updated) {
       return res.status(404).json({ success: false, error: "Info not found" });
     }
-    res.json({ success: true, data: updated });
+    return res.json({ success: true, data: updated });
   } catch (err) {
-    res.status(400).json({ success: false, error: err.message });
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ success: false, error: err.message });
+    }
+    return res.status(500).json({ success: false, error: err.message });
   }
 };
 
@@ -118,13 +142,23 @@ exports.updateNominee = async (req, res) => {
     if (!isValidObjectId(id)) {
       return res.status(400).json({ success: false, error: "Invalid ID" });
     }
-    const updated = await Info.findByIdAndUpdate(id, { nomineeInfo: req.body }, { new: true, runValidators: true });
+
+    const setOps = {};
+    for (const [key, val] of Object.entries(req.body)) {
+      setOps[`nomineeInfo.${key}`] = val;
+    }
+
+    const updated = await Info.findByIdAndUpdate(id, { $set: setOps }, { new: true, runValidators: true, context: "query" });
+
     if (!updated) {
       return res.status(404).json({ success: false, error: "Info not found" });
     }
-    res.json({ success: true, data: updated });
+    return res.json({ success: true, data: updated });
   } catch (err) {
-    res.status(400).json({ success: false, error: err.message });
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ success: false, error: err.message });
+    }
+    return res.status(500).json({ success: false, error: err.message });
   }
 };
 

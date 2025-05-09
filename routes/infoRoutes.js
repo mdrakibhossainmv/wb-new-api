@@ -10,7 +10,7 @@ router.get("/info/:id", infoController.getInfoById);
 router.get("/info/number/:number", infoController.getInfoByNumber);
 
 // Update
-router.put("/info/:id", infoController.updateInfo);
+router.patch("/info/:id", infoController.updateInfo);
 router.patch("/info/:id/personal", infoController.updatePersonal);
 router.patch("/info/:id/nominee", infoController.updateNominee);
 
