@@ -18,6 +18,8 @@ const loanSchema = new mongoose.Schema(
     amount: { type: Number, required: [true, "Amount is required"] },
     months: { type: Number, required: [true, "Months is required"] },
     installment: { type: Number, required: [true, "Installment is required"] },
+    installmentPayment: { type: Number, default: 0 },
+    installmentStatus: { type: Boolean, default: false },
 
     loanStatus: {
       type: String,

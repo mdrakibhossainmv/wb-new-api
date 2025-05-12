@@ -19,7 +19,7 @@ const transactionRoutes = require("./routes/transactionRoutes");
 const channelRoutes = require("./routes/channelRoutes");
 const staffRoutes = require("./routes/staffRoutes");
 const bannerRoutes = require("./routes/bannerRoutes");
-// const adminRoutes = require("./routes/adminRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 // MongoDB connection options
 const dbOptions = {
@@ -53,7 +53,7 @@ app.use(apiBase, transactionRoutes);
 app.use(apiBase, channelRoutes);
 app.use(apiBase, staffRoutes);
 app.use(apiBase, bannerRoutes);
-// app.use(`${apiBase}/admin`, adminRoutes);
+app.use(`${apiBase}/admin`, adminRoutes);
 
 // Error logging with Winston
 const logger = winston.createLogger({
