@@ -22,8 +22,6 @@ const infoSchema = new mongoose.Schema(
       permanentAddress: { type: String, required: [true, "User permanent address is required"] },
       mobileNumber: { type: String, required: [true, "User mobile number is required"] },
       profession: { type: String, required: [true, "User profession is required"] },
-      monthlyIncome: { type: String, required: [true, "User monthly income is required"] },
-      dob: { type: String, required: [true, "User date of birth is required"] },
       loanReason: { type: String, required: [true, "Loan reason is required"] },
       selfie: { type: String, required: [true, "User selfie is required"] },
       idFront: { type: String, required: [true, "User ID front image is required"] },
