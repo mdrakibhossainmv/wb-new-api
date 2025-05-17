@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Staff = require("../models/Staff");
 const { JWT_SECRET } = require("../config");
 
 // Validate Bangladeshi mobile numbers
@@ -67,5 +68,73 @@ exports.changeUserPasswordByNumber = async (req, res) => {
   } catch (err) {
     console.error("Admin change password error:", err);
     return res.status(500).json({ success: false, error: "Server error" });
+  }
+};
+
+exports.getMetrics = async (req, res) => {
+  try {
+    // 1) parse date filters or default to current month
+    const { startDate, endDate } = req.query;
+    const now = new Date();
+    const start = startDate ? new Date(startDate) : new Date(now.getFullYear(), now.getMonth(), 1);
+    // we want end exclusive, so month+1 day 1:
+    const end = endDate ? new Date(endDate) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+    // 2) aggregate
+    const [result] = await User.aggregate([
+      {
+        $match: {
+          createdAt: { $gte: start, $lt: end },
+        },
+      },
+      {
+        $facet: {
+          totalUsers: [{ $count: "count" }],
+          totalLoanApplied: [{ $match: { loan: true } }, { $count: "count" }],
+          submittedCount: [{ $match: { submit: { $ne: "" } } }, { $count: "count" }],
+          unsubmittedCount: [{ $match: { submit: "" } }, { $count: "count" }],
+          submitors: [
+            { $match: { submit: { $ne: "" } } },
+            {
+              $group: {
+                _id: "$submit",
+                count: { $sum: 1 },
+              },
+            },
+            {
+              $project: {
+                submitor: "$_id",
+                count: 1,
+                _id: 0,
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    // 3) tidy up defaults (if empty arrays, count = 0)
+    const metrics = {
+      totalUsers: result.totalUsers[0]?.count || 0,
+      totalLoanApplied: result.totalLoanApplied[0]?.count || 0,
+      submittedCount: result.submittedCount[0]?.count || 0,
+      unsubmittedCount: result.unsubmittedCount[0]?.count || 0,
+      submitors: result.submitors,
+    };
+
+    return res.json({ success: true, data: metrics });
+  } catch (err) {
+    console.error("getMetrics:", err);
+    return res.status(500).json({ success: false, error: "Internal server error" });
+  }
+};
+
+exports.getStaffCount = async (req, res) => {
+  try {
+    const count = await Staff.countDocuments();
+    res.json({ success: true, count });
+  } catch (err) {
+    console.error("Error counting staff:", err);
+    res.status(500).json({ success: false, error: "Could not retrieve staff count" });
   }
 };
