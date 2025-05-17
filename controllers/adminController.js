@@ -131,10 +131,16 @@ exports.getMetrics = async (req, res) => {
 
 exports.getStaffCount = async (req, res) => {
   try {
-    const count = await Staff.countDocuments();
-    res.json({ success: true, count });
+    const count = await Staff.countDocuments({});
+    return res.json({
+      success: true,
+      data: { count },
+    });
   } catch (err) {
-    console.error("Error counting staff:", err);
-    res.status(500).json({ success: false, error: "Could not retrieve staff count" });
+    console.error("getStaffCount:", err);
+    return res.status(500).json({
+      success: false,
+      error: "Could not count staff",
+    });
   }
 };
